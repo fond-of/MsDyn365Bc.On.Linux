@@ -158,6 +158,11 @@ def version_tuple(v: str) -> tuple:
     return tuple(parts[:4])
 
 
+def _is_country_app(artifact_dir: str, path: str) -> bool:
+    """True for an .app from the country artifact (<artifact_dir>/app/...)."""
+    return os.path.relpath(path, artifact_dir).split(os.sep)[0] == "app"
+
+
 def load_artifact_apps(artifact_dir: str) -> dict:
     """Walk an artifact tree and index every .app by its app id.
 
@@ -173,6 +178,16 @@ def load_artifact_apps(artifact_dir: str) -> dict:
             if not info or not info.get("id"):
                 continue
             existing = apps.get(info["id"])
-            if existing is None or version_tuple(info["version"]) > version_tuple(existing["version"]):
+            if existing is None:
+                apps[info["id"]] = info
+                continue
+            new_v = version_tuple(info["version"])
+            old_v = version_tuple(existing["version"])
+            # Same id and version in platform/ (W1) and app/ (the country):
+            # keep the country copy. os.walk order is filesystem-dependent, so
+            # without this the W1 Base Application can win and the localized
+            # objects and dependencies (e.g. DE reports, Audit File Export) are
+            # missing from the staged symbols.
+            if new_v > old_v or (new_v == old_v and _is_country_app(artifact_dir, info["path"]) and not _is_country_app(artifact_dir, existing["path"])):
                 apps[info["id"]] = info
     return apps
