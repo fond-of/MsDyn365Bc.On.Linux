@@ -1638,6 +1638,19 @@ jobs:
           docker compose exec -T sql cat /var/opt/mssql/data/database.bak > ../database/database.bak
           docker compose exec -T sql rm -f /var/opt/mssql/data/database.bak
           ls -l ../database/database.bak
+          # The tests of this job run on the same database, so put the
+          # image's Test Runner Extension back. Without it the test runner
+          # publishes the copy bundled in this repo, and BC refuses it when
+          # the image's copy has a higher version: an uninstall keeps the
+          # extension's data, so BC still counts that version as installed.
+          docker compose exec -T bc cat /bc/testrunner/TestRunner.app > ../database/TestRunner.app
+          # shellcheck disable=SC1091
+          . scripts/publish-app.sh
+          bc_publish_app ../database/TestRunner.app "http://localhost:${BC_DEV_PORT}/BC/dev" "$AUTH"
+          rm -f ../database/TestRunner.app
+          LEFT=$(curl -sf -u "$AUTH" "$EXT?\$filter=id%20eq%20$APP_ID" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["value"]))')
+          [ "$LEFT" = "1" ] || { echo "::error::the Test Runner Extension ($APP_ID) is not published again after the backup"; exit 1; }
+          echo "Test Runner Extension ($APP_ID) is published again for the tests"
 
       - name: Upload the BC database
         if: ${{ inputs.backup_database }}
