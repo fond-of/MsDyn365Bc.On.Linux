@@ -57,9 +57,14 @@ set -e
 TELEMETRY_IKEY="d4bb1fdf-d36d-4582-859d-1ab9be8d6f29"
 TELEMETRY_INGESTION="https://polandcentral-0.in.applicationinsights.azure.com/v2/track"
 
-# Shared scratch dir survives across job steps within the same runner
+# Scratch dir that survives across job steps within the same runner
 # (each GH Actions step gets a fresh shell but the filesystem persists).
-TIMINGS_DIR="${BC_LINUX_TIMINGS_DIR:-/tmp/bc-linux-timings}"
+# Per job: the runner's temp dir (RUNNER_TEMP on GitHub Actions,
+# AGENT_TEMPDIRECTORY on Azure Pipelines) belongs to that runner alone.
+# A fixed /tmp path was shared by every runner on a host, so one job's
+# `init` (rm -rf + mkdir) deleted the folder while a parallel job was
+# still setting it up: "PHASE_ORDER: No such file or directory".
+TIMINGS_DIR="${BC_LINUX_TIMINGS_DIR:-${RUNNER_TEMP:-${AGENT_TEMPDIRECTORY:-/tmp}}/bc-linux-timings}"
 
 cmd="${1:-}"; shift || true
 
