@@ -1939,7 +1939,11 @@ PYEOF
         # Publish our TestRunner Extension (custom API for test execution, depends on MS Test Runner)
         if [ -f /bc/testrunner/TestRunner.app ]; then
             echo "[entrypoint] Publishing Test Runner Extension..."
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+            # PUBLISH_TIMEOUT like the publishes above: 30s was too short on a
+            # slow runner (GitHub-hosted, compiling while BC boots), and curl's
+            # HTTP 000 then stopped the container while BC was still
+            # publishing.
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time "$PUBLISH_TIMEOUT" \
                 -u "$BC_SERVER_USERNAME:$BC_SERVER_PASSWORD" -X POST \
                 -F "file=@/bc/testrunner/TestRunner.app;type=application/octet-stream" \
                 "$DEV_URL/apps?SchemaUpdateMode=synchronize" 2>&1)
